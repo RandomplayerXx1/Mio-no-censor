@@ -1,1 +1,63 @@
+name: Build Mio USB Image
 
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  WORK: /var/tmp/mio-build
+
+jobs:
+  builder:
+    uses: ./.github/workflows/builder.yml
+    permissions:
+      contents: read
+      packages: write
+
+  build:
+    needs: builder
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: read
+    container:
+      image: ${{ needs.builder.outputs.image }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+      options: --privileged
+    env:
+      CARGO_PROFILE_RELEASE_STRIP: symbols
+      CARGO_PROFILE_RELEASE_PACKAGE_MIO_UI_VIEW_OPT_LEVEL: s
+      CARGO_PROFILE_RELEASE_PACKAGE_MIO_UI_VIEW_CODEGEN_UNITS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/build-image
+        env:
+          MIO_BUILDER_IMAGE: ${{ needs.builder.outputs.image }}
+        with:
+          version: 0.0.0-${{ github.run_number }}
+          boot-test: "false"
+
+      - name: Compress image
+        env:
+          VERSION: 0.0.0-${{ github.run_number }}
+        run: |
+          mkdir -p /tmp/mio-artifact
+          xz -T0 -6 -c "$WORK/out/mio-$VERSION.img" \
+            > "/tmp/mio-artifact/mio-$VERSION.img.xz"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Mio-Bootable-Image
+          path: /tmp/mio-artifact/*.img.xz
+          retention-days: 7
