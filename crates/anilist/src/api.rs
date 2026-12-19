@@ -231,7 +231,7 @@ fn media_args(
     params: &mut Vec<String>,
     variables: &mut serde_json::Map<String, Value>,
 ) -> String {
-    let mut args = vec!["type: ANIME".to_string(), "isAdult: false".to_string()];
+    let mut args = vec!["type: ANIME".to_string()];
     let mut arg = |name: &str, kind: &str, value: Value| {
         params.push(format!("${prefix}{name}: {kind}"));
         args.push(format!("{name}: ${prefix}{name}"));
